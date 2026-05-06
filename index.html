@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Snak-man</title>
+
+<style>
+
+body{
+  margin:0;
+  background:#555;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+  overflow:hidden;
+  font-family:Arial;
+}
+
+canvas{
+  background:gray;
+  border:4px solid black;
+}
+
+</style>
+</head>
+
+<body>
+
+<canvas id="game" width="600" height="600"></canvas>
+
+<script>
+
+// =========================
+// CANVAS
+// =========================
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+
+// =========================
+// CONFIGURAÇÕES
+// =========================
+
+const size = 20;
+
+let x = 300;
+let y = 300;
+
+let dx = size;
+let dy = 0;
+
+let speed = 120;
+
+let mouthOpen = true;
+
+let gameOver = false;
+
+
+// =========================
+// CAUDA
+// =========================
+
+let tail = [];
+
+// começa com 1 bolinha
+tail.push({
+  x: x - size,
+  y: y
+});
+
+
+// =========================
+// COMIDAS
+// =========================
+
+let blackFood = randomFood();
+
+let whiteFood = randomFood();
+
+
+// =========================
+// LOOP PRINCIPAL
+// =========================
+
+setInterval(gameLoop, speed);
+
+function gameLoop(){
+
+  update();
+
+  draw();
+}
+
+
+// =========================
+// UPDATE
+// =========================
+
+function update(){
+
+  if(gameOver){
+    return;
+  }
+
+  moveSnake();
+
+  infiniteBorder();
+
+  checkFood();
+
+  checkSelfCollision();
+
+  animateMouth();
+}
+
+
+// =========================
+// DESENHO
+// =========================
+
+function draw(){
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  drawFoods();
+
+  drawSnake();
+
+  drawInfo();
+
+  if(gameOver){
+
+    ctx.fillStyle = "red";
+    ctx.font = "50px Arial";
+    ctx.fillText("GAME OVER", 145, 300);
+  }
+}
+
+
+// =========================
+// MOVIMENTO
+// =========================
+
+function moveSnake(){
+
+  for(let i = tail.length - 1; i > 0; i--){
+
+    tail[i].x = tail[i - 1].x;
+    tail[i].y = tail[i - 1].y;
+  }
+
+  tail[0].x = x;
+  tail[0].y = y;
+
+  x += dx;
+  y += dy;
+}
+
+
+// =========================
+// BORDA INFINITA
+// =========================
+
+function infiniteBorder(){
+
+  if(x >= canvas.width){
+    x = 0;
+  }
+
+  if(x < 0){
+    x = canvas.width - size;
+  }
+
+  if(y >= canvas.height){
+    y = 0;
+  }
+
+  if(y < 0){
+    y = canvas.height - size;
+  }
+}
+
+
+// =========================
+// DESENHAR PACMAN
+// =========================
+
+function drawSnake(){
+
+  // CAUDA
+  for(let part of tail){
+
+    ctx.fillStyle = "yellow";
+
+    ctx.beginPath();
+    ctx.arc(
+      part.x + size/2,
+      part.y + size/2,
+      8,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+
+  // CABEÇA
+  ctx.fillStyle = "yellow";
+
+  ctx.beginPath();
+
+  let startAngle = 0.2;
+  let endAngle = 1.8 * Math.PI;
+
+  // direita
+  if(dx > 0){
+    startAngle = 0.2 * Math.PI;
+    endAngle = 1.8 * Math.PI;
+  }
+
+  // esquerda
+  if(dx < 0){
+    startAngle = 1.2 * Math.PI;
+    endAngle = 0.8 * Math.PI;
+  }
+
+  // baixo
+  if(dy > 0){
+    startAngle = 0.7 * Math.PI;
+    endAngle = 0.3 * Math.PI;
+  }
+
+  // cima
+  if(dy < 0){
+    startAngle = 1.7 * Math.PI;
+    endAngle = 1.3 * Math.PI;
+  }
+
+  if(mouthOpen){
+
+    ctx.arc(
+      x + size/2,
+      y + size/2,
+      12,
+      startAngle,
+      endAngle
+    );
+
+    ctx.lineTo(
+      x + size/2,
+      y + size/2
+    );
+
+  }else{
+
+    ctx.arc(
+      x + size/2,
+      y + size/2,
+      12,
+      0,
+      Math.PI * 2
+    );
+  }
+
+  ctx.fill();
+}
+
+
+// =========================
+// COMIDAS
+// =========================
+
+function drawFoods(){
+
+  // preta
+  ctx.fillStyle = "black";
+
+  ctx.beginPath();
+  ctx.arc(
+    blackFood.x + size/2,
+    blackFood.y + size/2,
+    7,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+
+  // branca
+  ctx.fillStyle = "white";
+
+  ctx.beginPath();
+  ctx.arc(
+    whiteFood.x + size/2,
+    whiteFood.y + size/2,
+    7,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+}
+
+
+// =========================
+// COMER COMIDAS
+// =========================
+
+function checkFood(){
+
+  // PRETA
+  if(collide(x,y,blackFood.x,blackFood.y)){
+
+    tail.push({
+      x: tail[tail.length - 1].x,
+      y: tail[tail.length - 1].y
+    });
+
+    respawnFoods();
+  }
+
+  // BRANCA
+  if(collide(x,y,whiteFood.x,whiteFood.y)){
+
+    if(tail.length < 4){
+
+      gameOver = true;
+
+    }else{
+
+      tail.splice(tail.length - 3,3);
+
+      respawnFoods();
+    }
+  }
+}
+
+
+// =========================
+// RESSURGIR COMIDAS
+// =========================
+
+function respawnFoods(){
+
+  blackFood = randomFood();
+
+  whiteFood = randomFood();
+}
+
+
+// =========================
+// COLISÃO COM CORPO
+// =========================
+
+function checkSelfCollision(){
+
+  for(let i = 1; i < tail.length; i++){
+
+    if(collide(x,y,tail[i].x,tail[i].y)){
+
+      gameOver = true;
+    }
+  }
+}
+
+
+// =========================
+// HUD
+// =========================
+
+function drawInfo(){
+
+  ctx.fillStyle = "white";
+  ctx.font = "20px Arial";
+
+  ctx.fillText(
+    "Tamanho: " + tail.length,
+    20,
+    30
+  );
+}
+
+
+// =========================
+// ANIMAÇÃO BOCA
+// =========================
+
+function animateMouth(){
+
+  mouthOpen = !mouthOpen;
+}
+
+
+// =========================
+// CONTROLES
+// =========================
+
+document.addEventListener("keydown", function(e){
+
+  // cima
+  if(e.key === "ArrowUp" && dy === 0){
+
+    dx = 0;
+    dy = -size;
+  }
+
+  // baixo
+  if(e.key === "ArrowDown" && dy === 0){
+
+    dx = 0;
+    dy = size;
+  }
+
+  // esquerda
+  if(e.key === "ArrowLeft" && dx === 0){
+
+    dx = -size;
+    dy = 0;
+  }
+
+  // direita
+  if(e.key === "ArrowRight" && dx === 0){
+
+    dx = size;
+    dy = 0;
+  }
+});
+
+
+// =========================
+// FUNÇÕES AUXILIARES
+// =========================
+
+function randomFood(){
+
+  return{
+
+    x: Math.floor(Math.random() * 30) * size,
+    y: Math.floor(Math.random() * 30) * size
+  };
+}
+
+function collide(x1,y1,x2,y2){
+
+  return x1 === x2 && y1 === y2;
+}
+
+</script>
+
+</body>
+</html>
